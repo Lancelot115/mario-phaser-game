@@ -1,0 +1,469 @@
+
+<div style="display:flex;flex-direction:column;align-items:center;gap:0;background:#000;border-radius:12px;overflow:hidden;">
+  <div id="game-container" style="width:680px;height:400px;"></div>
+  <div style="width:680px;background:#1a0a00;padding:6px 16px;display:flex;justify-content:space-between;align-items:center;">
+    <span style="color:#fff;font-family:monospace;font-size:13px;letter-spacing:1px;">ARROW KEYS / SPACE to jump</span>
+    <span style="color:#facc15;font-family:monospace;font-size:13px;letter-spacing:1px;">Galileo Rengifo</span>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.60.0/dist/phaser.min.js"></script>
+<script>
+const PIXEL = 4;
+const GW = 680, GH = 400;
+
+function drawPixel(gfx, x, y, color) {
+  gfx.fillStyle(color, 1);
+  gfx.fillRect(x * PIXEL, y * PIXEL, PIXEL, PIXEL);
+}
+
+function createMarioFrames(scene) {
+  const frames = [];
+  const sprites = [
+    // standing
+    [
+      "  XXX  ",
+      " XXXXX ",
+      " XOOXO ",
+      " XXXXX ",
+      "  XXX  ",
+      " X X X ",
+      "X     X",
+      "X     X",
+    ],
+    // walk1
+    [
+      "  XXX  ",
+      " XXXXX ",
+      " XOOXO ",
+      " XXXXX ",
+      "  XXX  ",
+      " XXXXX ",
+      "X X    ",
+      "  X    ",
+    ],
+    // walk2
+    [
+      "  XXX  ",
+      " XXXXX ",
+      " XOOXO ",
+      " XXXXX ",
+      "  XXX  ",
+      " XXXXX ",
+      "    X X",
+      "    X  ",
+    ],
+  ];
+
+  const colors = {
+    'X': 0xE52521,
+    'O': 0xFFFFFF,
+    ' ': null
+  };
+  const hatColor = 0xE52521;
+  const skinColor = 0xFAD7A0;
+  const shoeColor = 0x5C3317;
+  const overallColor = 0x1565C0;
+
+  const fullSprites = [
+    {
+      rows: [
+        [0,0,1,1,1,0,0],
+        [0,1,1,1,1,1,0],
+        [0,1,2,1,2,1,0],
+        [0,1,1,1,1,1,0],
+        [0,0,1,1,1,0,0],
+        [0,3,3,3,3,3,0],
+        [3,3,3,3,3,3,3],
+        [3,0,3,0,3,0,3],
+        [0,4,0,4,0,4,0],
+      ]
+    },
+    {
+      rows: [
+        [0,0,1,1,1,0,0],
+        [0,1,1,1,1,1,0],
+        [0,1,2,1,2,1,0],
+        [0,1,1,1,1,1,0],
+        [0,0,1,1,1,0,0],
+        [0,3,3,3,3,0,0],
+        [3,3,3,3,0,0,0],
+        [4,4,3,0,0,0,0],
+        [0,0,0,0,0,0,0],
+      ]
+    },
+    {
+      rows: [
+        [0,0,1,1,1,0,0],
+        [0,1,1,1,1,1,0],
+        [0,1,2,1,2,1,0],
+        [0,1,1,1,1,1,0],
+        [0,0,1,1,1,0,0],
+        [0,0,3,3,3,3,0],
+        [0,0,0,3,3,3,3],
+        [0,0,0,0,0,4,4],
+        [0,0,0,0,0,0,0],
+      ]
+    },
+    {
+      rows: [
+        [0,0,1,1,1,0,0],
+        [0,1,1,1,1,1,0],
+        [0,1,2,1,2,1,0],
+        [0,1,1,1,1,1,0],
+        [0,0,1,1,1,0,0],
+        [0,3,3,3,3,3,0],
+        [0,0,4,3,4,0,0],
+        [0,4,0,0,0,4,0],
+        [0,0,0,0,0,0,0],
+      ]
+    }
+  ];
+
+  const palette = [0x000000, 0xE52521, 0xFFFFFF, 0x1565C0, 0x5C3317];
+
+  fullSprites.forEach((sp, fi) => {
+    const key = 'mario_' + fi;
+    const canvas = scene.textures.createCanvas(key, 7 * PIXEL, 9 * PIXEL);
+    const ctx = canvas.getContext();
+    sp.rows.forEach((row, ry) => {
+      row.forEach((val, rx) => {
+        if (val === 0) return;
+        ctx.fillStyle = '#' + palette[val].toString(16).padStart(6, '0');
+        ctx.fillRect(rx * PIXEL, ry * PIXEL, PIXEL, PIXEL);
+      });
+    });
+    canvas.refresh();
+    frames.push(key);
+  });
+  return frames;
+}
+
+function createGroundTile(scene) {
+  const canvas = scene.textures.createCanvas('ground', 16, 16);
+  const ctx = canvas.getContext();
+  ctx.fillStyle = '#c84b00';
+  ctx.fillRect(0, 0, 16, 16);
+  ctx.fillStyle = '#e06020';
+  ctx.fillRect(1, 1, 14, 6);
+  ctx.fillStyle = '#ff8040';
+  ctx.fillRect(2, 2, 12, 4);
+  ctx.fillStyle = '#8b2500';
+  ctx.fillRect(0, 8, 16, 1);
+  ctx.fillStyle = '#c84b00';
+  ctx.fillRect(0, 9, 16, 7);
+  canvas.refresh();
+}
+
+function createBrickTile(scene) {
+  const canvas = scene.textures.createCanvas('brick', 16, 16);
+  const ctx = canvas.getContext();
+  ctx.fillStyle = '#c84b00';
+  ctx.fillRect(0, 0, 16, 16);
+  ctx.fillStyle = '#e06020';
+  ctx.fillRect(1, 1, 6, 6);
+  ctx.fillRect(9, 1, 6, 6);
+  ctx.fillRect(0, 9, 14, 6);
+  ctx.fillStyle = '#8b2500';
+  ctx.fillRect(0, 8, 16, 1);
+  ctx.fillRect(8, 0, 1, 8);
+  canvas.refresh();
+}
+
+function createQBlock(scene) {
+  const canvas = scene.textures.createCanvas('qblock', 16, 16);
+  const ctx = canvas.getContext();
+  ctx.fillStyle = '#ffa500';
+  ctx.fillRect(0, 0, 16, 16);
+  ctx.fillStyle = '#ffcc00';
+  ctx.fillRect(1, 1, 14, 14);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 11px monospace';
+  ctx.fillText('?', 4, 13);
+  canvas.refresh();
+}
+
+function createPipeTex(scene) {
+  const canvas = scene.textures.createCanvas('pipe', 32, 48);
+  const ctx = canvas.getContext();
+  ctx.fillStyle = '#00aa00';
+  ctx.fillRect(0, 0, 32, 48);
+  ctx.fillStyle = '#00cc00';
+  ctx.fillRect(2, 8, 28, 40);
+  ctx.fillStyle = '#008800';
+  ctx.fillRect(0, 0, 32, 8);
+  ctx.fillStyle = '#00ee00';
+  ctx.fillRect(2, 1, 28, 5);
+  canvas.refresh();
+}
+
+function createCloudTex(scene) {
+  const canvas = scene.textures.createCanvas('cloud', 48, 24);
+  const ctx = canvas.getContext();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(12, 16, 10, 0, Math.PI*2);
+  ctx.arc(24, 10, 12, 0, Math.PI*2);
+  ctx.arc(36, 16, 10, 0, Math.PI*2);
+  ctx.fill();
+  canvas.refresh();
+}
+
+function createHillTex(scene) {
+  const canvas = scene.textures.createCanvas('hill', 64, 40);
+  const ctx = canvas.getContext();
+  ctx.fillStyle = '#00aa00';
+  ctx.beginPath();
+  ctx.arc(32, 40, 36, 0, Math.PI, true);
+  ctx.fill();
+  ctx.fillStyle = '#00cc00';
+  ctx.beginPath();
+  ctx.arc(32, 38, 28, 0, Math.PI, true);
+  ctx.fill();
+  canvas.refresh();
+}
+
+function createBushTex(scene) {
+  const canvas = scene.textures.createCanvas('bush', 48, 20);
+  const ctx = canvas.getContext();
+  ctx.fillStyle = '#008800';
+  ctx.beginPath();
+  ctx.arc(10, 16, 10, 0, Math.PI, true);
+  ctx.arc(24, 10, 14, 0, Math.PI, true);
+  ctx.arc(38, 16, 10, 0, Math.PI, true);
+  ctx.fill();
+  ctx.fillStyle = '#00bb00';
+  ctx.beginPath();
+  ctx.arc(24, 9, 10, 0, Math.PI, true);
+  ctx.fill();
+  canvas.refresh();
+}
+
+class GameScene extends Phaser.Scene {
+  constructor() { super('GameScene'); }
+
+  create() {
+    this.worldWidth = 3200;
+    this.cameras.main.setBounds(0, 0, this.worldWidth, GH);
+
+    this.add.rectangle(this.worldWidth/2, GH/2, this.worldWidth, GH, 0x5C94FC);
+
+    createGroundTile(this);
+    createBrickTile(this);
+    createQBlock(this);
+    createPipeTex(this);
+    createCloudTex(this);
+    createHillTex(this);
+    createBushTex(this);
+
+    for (let i = 0; i < 8; i++) {
+      this.add.image(Phaser.Math.Between(100, this.worldWidth-100), Phaser.Math.Between(40, 120), 'cloud').setAlpha(0.9);
+    }
+    for (let i = 0; i < 6; i++) {
+      this.add.image(Phaser.Math.Between(80, this.worldWidth-80), 320, 'hill');
+    }
+    for (let i = 0; i < 10; i++) {
+      this.add.image(Phaser.Math.Between(60, this.worldWidth-60), 340, 'bush');
+    }
+
+    this.ground = this.physics.add.staticGroup();
+    for (let x = 0; x < this.worldWidth; x += 16) {
+      const t = this.ground.create(x + 8, GH - 8, 'ground');
+      t.setScale(1).refreshBody();
+    }
+
+    const brickPositions = [
+      [300, 260], [316, 260], [364, 260],
+      [700, 260], [716, 260], [732, 260],
+      [1200, 260], [1216, 260],
+      [1600, 240], [1616, 240], [1632, 240],
+      [2000, 260], [2016, 260],
+      [2400, 260], [2416, 260], [2432, 260],
+    ];
+    this.bricks = this.physics.add.staticGroup();
+    brickPositions.forEach(([bx, by]) => {
+      this.bricks.create(bx, by, 'brick').refreshBody();
+    });
+
+    const qPositions = [
+      [332, 260], [708, 260],
+      [1208, 260], [1624, 240],
+    ];
+    this.qblocks = this.physics.add.staticGroup();
+    qPositions.forEach(([qx, qy]) => {
+      this.qblocks.create(qx, qy, 'qblock').refreshBody();
+    });
+
+    const pipePositions = [[500, GH-40], [900, GH-40], [1400, GH-40], [1900, GH-40], [2600, GH-40]];
+    this.pipes = this.physics.add.staticGroup();
+    pipePositions.forEach(([px, py]) => {
+      this.pipes.create(px, py, 'pipe').setScale(1).refreshBody();
+    });
+
+    const frameKeys = createMarioFrames(this);
+
+    this.anims.create({
+      key: 'mario_walk',
+      frames: [
+        { key: 'mario_1' },
+        { key: 'mario_2' },
+      ],
+      frameRate: 10,
+      repeat: -1
+    });
+    this.anims.create({
+      key: 'mario_stand',
+      frames: [{ key: 'mario_0' }],
+      frameRate: 1,
+      repeat: -1
+    });
+    this.anims.create({
+      key: 'mario_jump',
+      frames: [{ key: 'mario_3' }],
+      frameRate: 1,
+      repeat: -1
+    });
+
+    this.mario = this.physics.add.sprite(100, 300, 'mario_0');
+    this.mario.setCollideWorldBounds(true);
+    this.mario.body.setGravityY(600);
+    this.mario.setScale(1);
+
+    this.physics.add.collider(this.mario, this.ground);
+    this.physics.add.collider(this.mario, this.bricks);
+    this.physics.add.collider(this.mario, this.qblocks);
+    this.physics.add.collider(this.mario, this.pipes);
+
+    this.cameras.main.startFollow(this.mario, true, 0.1, 1);
+    this.cameras.main.setFollowOffset(-100, 0);
+
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.wasd = this.input.keyboard.addKeys({
+      up: Phaser.Input.Keyboard.KeyCodes.W,
+      left: Phaser.Input.Keyboard.KeyCodes.A,
+      right: Phaser.Input.Keyboard.KeyCodes.D,
+      space: Phaser.Input.Keyboard.KeyCodes.SPACE,
+    });
+
+    this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    this._jumpPlayed = false;
+
+    this.scoreVal = 0;
+    this.scoreText = this.add.text(16, 16, 'SCORE: 0', {
+      fontFamily: 'monospace', fontSize: '16px', fill: '#ffffff',
+      stroke: '#000000', strokeThickness: 3
+    }).setScrollFactor(0);
+
+    this.add.text(GW/2, GH-8, 'Galileo Rengifo', {
+      fontFamily: 'monospace', fontSize: '11px', fill: '#facc15',
+      stroke: '#000', strokeThickness: 2
+    }).setOrigin(0.5, 1).setScrollFactor(0);
+  }
+
+  playJump() {
+    const ctx = this.audioCtx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(400, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.1);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+    osc.start(); osc.stop(ctx.currentTime + 0.2);
+  }
+
+  playCoin() {
+    const ctx = this.audioCtx;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(988, ctx.currentTime);
+    osc.frequency.setValueAtTime(1319, ctx.currentTime + 0.08);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.start(); osc.stop(ctx.currentTime + 0.3);
+  }
+
+  playBg() {
+    if (this._bgPlaying) return;
+    this._bgPlaying = true;
+    const ctx = this.audioCtx;
+    const notes = [659, 659, 0, 659, 0, 523, 659, 0, 784, 0, 0, 392];
+    const dur = 0.15;
+    notes.forEach((freq, i) => {
+      if (!freq) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, ctx.currentTime + i * dur);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * dur + dur * 0.9);
+      osc.start(ctx.currentTime + i * dur);
+      osc.stop(ctx.currentTime + i * dur + dur);
+    });
+    setTimeout(() => { this._bgPlaying = false; }, notes.length * dur * 1000 + 500);
+  }
+
+  update() {
+    const onGround = this.mario.body.blocked.down;
+    const left = this.cursors.left.isDown || this.wasd.left.isDown;
+    const right = this.cursors.right.isDown || this.wasd.right.isDown;
+    const jump = Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
+                 Phaser.Input.Keyboard.JustDown(this.wasd.up) ||
+                 Phaser.Input.Keyboard.JustDown(this.wasd.space) ||
+                 Phaser.Input.Keyboard.JustDown(this.cursors.space);
+
+    if (left) {
+      this.mario.setVelocityX(-180);
+      this.mario.setFlipX(true);
+    } else if (right) {
+      this.mario.setVelocityX(180);
+      this.mario.setFlipX(false);
+    } else {
+      this.mario.setVelocityX(0);
+    }
+
+    if (jump && onGround) {
+      this.mario.setVelocityY(-520);
+      this.playJump();
+    }
+
+    if (!onGround) {
+      this.mario.play('mario_jump', true);
+    } else if (left || right) {
+      this.mario.play('mario_walk', true);
+      this.scoreVal += 1;
+      if (this.scoreVal % 30 === 0) {
+        this.playCoin();
+        this.scoreText.setText('SCORE: ' + this.scoreVal);
+      }
+    } else {
+      this.mario.play('mario_stand', true);
+    }
+
+    if (this.input.keyboard.checkDown(this.cursors.right, 500) ||
+        this.input.keyboard.checkDown(this.wasd.right, 500)) {
+      this.playBg();
+    }
+  }
+}
+
+const config = {
+  type: Phaser.AUTO,
+  width: GW,
+  height: GH,
+  parent: 'game-container',
+  backgroundColor: '#5C94FC',
+  physics: {
+    default: 'arcade',
+    arcade: { gravity: { y: 0 }, debug: false }
+  },
+  scene: GameScene,
+  audio: { noAudio: false }
+};
+
+const game = new Phaser.Game(config);
+</script>
